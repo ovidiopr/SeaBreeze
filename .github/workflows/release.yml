@@ -1,0 +1,119 @@
+name: Build SeaBreeze
+
+# Pushes and pull requests check that every platform builds.
+# Publishing a release tagged v<version> also uploads the libraries to it.
+# Run by hand, it builds and can create release v<version> with the libraries.
+on:
+  push:
+  pull_request:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Create release v<version> with the libraries (otherwise only workflow artifacts)
+        type: boolean
+        default: false
+
+# Required to allow the workflow to upload files to the Release page
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build on ${{ matrix.platform }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            platform: linux-amd64
+          - os: ubuntu-24.04-arm
+            platform: linux-arm64
+          - os: macos-latest
+            platform: macos-arm64
+          - os: windows-latest
+            platform: windows-x64
+
+    steps:
+    - name: Checkout Source Code
+      uses: actions/checkout@v5
+
+    - name: Determine Version
+      shell: bash
+      run: |
+        VER=$(sed -n 's/^project(SeaBreeze VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+        TAG="${{ github.event.release.tag_name }}"
+        if [ -n "$TAG" ] && [ "${TAG#v}" != "$VER" ]; then
+          echo "Release tag $TAG does not match version $VER in CMakeLists.txt"; exit 1
+        fi
+        echo "SB_VER=$VER" >> $GITHUB_ENV
+
+    - name: Install libusb-0.1 (Linux)
+      if: runner.os == 'Linux'
+      run: sudo apt-get update && sudo apt-get install -y libusb-dev
+
+    - name: Configure
+      run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+    - name: Build
+      run: cmake --build build --config Release --parallel
+
+    - name: Install
+      run: cmake --install build --config Release --prefix stage
+
+    - name: Check Library
+      shell: bash
+      run: python3 .github/scripts/check_library.py stage || python .github/scripts/check_library.py stage
+
+    - name: Package
+      shell: bash
+      run: |
+        NAME="seabreeze-${SB_VER}-${{ matrix.platform }}"
+        mv stage "$NAME"
+        mkdir -p dist
+        if [ "$RUNNER_OS" = "Windows" ]; then
+          7z a "dist/$NAME.zip" "$NAME" > /dev/null
+        else
+          tar czf "dist/$NAME.tar.gz" "$NAME"
+        fi
+
+    - name: Upload Build Artifacts
+      uses: actions/upload-artifact@v7
+      with:
+        name: seabreeze-${{ matrix.platform }}
+        path: dist/*
+
+  release:
+    needs: build
+    if: github.event_name == 'release' || inputs.publish
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout Source Code
+      uses: actions/checkout@v5
+
+    - name: Determine Version
+      run: echo "SB_VER=$(sed -n 's/^project(SeaBreeze VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)" >> $GITHUB_ENV
+
+    - uses: actions/download-artifact@v8
+      with:
+        path: dist
+        merge-multiple: true
+
+    # A published release keeps its title and notes; only the files are added
+    - name: Upload to the release
+      if: github.event_name == 'release'
+      env:
+        GH_TOKEN: ${{ github.token }}
+        TAG: ${{ github.event.release.tag_name }}
+      run: gh release upload "$TAG" dist/* --clobber -R "$GITHUB_REPOSITORY"
+
+    - name: Create the release
+      if: github.event_name == 'workflow_dispatch'
+      uses: softprops/action-gh-release@v3
+      with:
+        tag_name: v${{ env.SB_VER }}
+        name: SeaBreeze ${{ env.SB_VER }}
+        body: SeaBreeze ${{ env.SB_VER }} libraries for Windows (x64), Linux (amd64, arm64) and macOS (arm64).
+        files: dist/*
