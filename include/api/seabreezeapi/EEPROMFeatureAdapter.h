@@ -50,6 +50,8 @@ namespace seabreeze {
             /* EEPROM functions */
             int readEEPROMSlot(int *errorCode, int slotNumber,
                     unsigned char *buffer, int bufferLength);
+            int writeEEPROMSlot(int *errorCode, int slotNumber,
+                    unsigned char *buffer, int bufferLength);
         };
     }
 }

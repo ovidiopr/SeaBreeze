@@ -180,6 +180,7 @@ public:
     int getNumberOfEEPROMFeatures(long deviceID, int *errorCode);
     int getEEPROMFeatures(long deviceID, int *errorCode, long *buffer, unsigned int maxLength);
     int eepromReadSlot(long deviceID, long featureID, int *errorCode, int slotNumber, unsigned char *buffer, int bufferLength);
+    int eepromWriteSlot(long deviceID, long featureID, int *errorCode, int slotNumber, unsigned char *buffer, int bufferLength);
 
     /* Light source capabilities */
     int getNumberOfLightSourceFeatures(long deviceID, int *errorCode);
@@ -1538,6 +1539,12 @@ extern "C" {
      */
     DLL_DECL int
     sbapi_eeprom_read_slot(long deviceID, long featureID,
+            int *error_code, int slot_number,
+            unsigned char *buffer, int buffer_length);
+
+    // Writes buffer_length bytes into an EEPROM slot and returns the number of bytes written
+    DLL_DECL int
+    sbapi_eeprom_write_slot(long deviceID, long featureID,
             int *error_code, int slot_number,
             unsigned char *buffer, int buffer_length);
 

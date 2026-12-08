@@ -753,6 +753,17 @@ int DeviceAdapter::eepromReadSlot(long featureID, int *errorCode, int slotNumber
     return feature->readEEPROMSlot(errorCode, slotNumber, buffer, length);
 }
 
+int DeviceAdapter::eepromWriteSlot(long featureID, int *errorCode, int slotNumber,
+                    unsigned char *buffer, int length) {
+    EEPROMFeatureAdapter *feature = getEEPROMFeatureByID(featureID);
+    if(NULL == feature) {
+        SET_ERROR_CODE(ERROR_FEATURE_NOT_FOUND);
+        return 0;
+    }
+
+    return feature->writeEEPROMSlot(errorCode, slotNumber, buffer, length);
+}
+
 /* Light source feature adapters */
 int DeviceAdapter::getNumberOfLightSourceFeatures() {
     return (int) this->lightSourceFeatures.size();

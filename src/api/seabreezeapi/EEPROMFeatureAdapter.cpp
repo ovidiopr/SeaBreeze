@@ -80,3 +80,30 @@ int EEPROMFeatureAdapter::readEEPROMSlot(int *errorCode, int slotNumber,
 
     return bytesCopied;
 }
+
+// Copies the caller's bytes into the slot and returns the number of bytes written
+int EEPROMFeatureAdapter::writeEEPROMSlot(int *errorCode, int slotNumber,
+                    unsigned char *buffer, int bufferLength) {
+    int bytesWritten = 0;
+
+    if((NULL == buffer) || (bufferLength <= 0)) {
+        SET_ERROR_CODE(ERROR_BAD_USER_BUFFER);
+        return 0;
+    }
+
+    vector<unsigned char> data(buffer, buffer + bufferLength);
+
+    try {
+        bytesWritten = this->feature->writeEEPROMSlot(*this->protocol, *this->bus,
+                slotNumber, data);
+        SET_ERROR_CODE(ERROR_SUCCESS);
+    } catch (FeatureException &fe) {
+        SET_ERROR_CODE(ERROR_TRANSFER_ERROR);
+        return 0;
+    } catch (IllegalArgumentException &iae) {
+        SET_ERROR_CODE(ERROR_INPUT_OUT_OF_BOUNDS);
+        return 0;
+    }
+
+    return bytesWritten;
+}

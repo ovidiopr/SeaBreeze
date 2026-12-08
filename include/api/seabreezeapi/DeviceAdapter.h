@@ -157,6 +157,8 @@ namespace seabreeze {
             int getEEPROMFeatures(long *buffer, int maxFeatures);
             int eepromReadSlot(long featureID, int *errorCode, int slotNumber,
                     unsigned char *buffer, int length);
+            int eepromWriteSlot(long featureID, int *errorCode, int slotNumber,
+                    unsigned char *buffer, int length);
 
             /* Get one or more light source features */
             int getNumberOfLightSourceFeatures();

@@ -926,6 +926,18 @@ int SeaBreezeAPI::eepromReadSlot(long deviceID, long featureID, int *errorCode,
             buffer, bufferLength);
 }
 
+int SeaBreezeAPI::eepromWriteSlot(long deviceID, long featureID, int *errorCode,
+        int slotNumber, unsigned char *buffer, int bufferLength) {
+    DeviceAdapter *adapter = getDeviceByID(deviceID);
+    if(NULL == adapter) {
+        SET_ERROR_CODE(ERROR_NO_DEVICE);
+        return 0;
+    }
+
+    return adapter->eepromWriteSlot(featureID, errorCode, slotNumber,
+            buffer, bufferLength);
+}
+
 
 
 /**************************************************************************************/
@@ -2317,6 +2329,17 @@ sbapi_eeprom_read_slot(long deviceID, long featureID,
     SeaBreezeAPI *wrapper = SeaBreezeAPI::getInstance();
 
     return wrapper->eepromReadSlot(deviceID, featureID, error_code, slot_number,
+            buffer, buffer_length);
+}
+
+int
+sbapi_eeprom_write_slot(long deviceID, long featureID,
+        int *error_code, int slot_number,
+        unsigned char *buffer, int buffer_length) {
+
+    SeaBreezeAPI *wrapper = SeaBreezeAPI::getInstance();
+
+    return wrapper->eepromWriteSlot(deviceID, featureID, error_code, slot_number,
             buffer, buffer_length);
 }
 
