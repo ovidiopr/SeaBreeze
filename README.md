@@ -1,5 +1,21 @@
 # SeaBreeze API
 
+## About this fork
+
+This repository exists only because Ocean Optics (now Ocean Insight) seems to have
+abandoned the SeaBreeze library. I do not intend to develop it further: the only goal
+is to keep it compiling on modern compilers and operating systems, for as long as that
+makes sense, that is, while the spectrometers it supports keep working with it.
+
+Changes from the last upstream release (3.0.11):
+
+- Builds as C++17 with current GCC, Clang and MSVC compilers
+- A single CMake build for Windows, Linux and macOS replaces the Visual Studio projects and Makefiles
+- `sbapi_eeprom_write_slot` exposes the EEPROM write that was only available through the legacy API
+- Prebuilt libraries are attached to each [release](https://github.com/ovidiopr/SeaBreeze/releases)
+
+The original SeaBreeze documentation follows, updated where the build changed.
+
 ## Overview
 
 SeaBreeze is a minimalistic, multi-platform (Windows, Linux, MacOS) device driver
@@ -50,7 +66,7 @@ not provided through the binary installers.
           api/       exportable headers for client applications
         os-support/  helpers for specific operating systems
           linux/     provides udev rules allowing non-root users to claim devices
-          windows/   provides working Visual Studio 2005, 2010 and 2012 solutions
+          windows/   WinUSB driver files (.inf) for the supported spectrometers
         src/         core SeaBreeze source for all operating systems
         test/        command-line tests, including seabreeze-util cmd-line utility
         sample-code/ "recipes" demonstrating how to call SeaBreeze for common tasks
@@ -72,7 +88,8 @@ http://doxygen.org -- optionally with GraphViz for UML), you can generate
 documentation automatically in HTML, RTF, and 'man' formats by typing:
 
 ```
-    $ make doc
+    $ cd doc
+    $ doxygen Doxyfile
 ```
 
 Open doc/html/index.html in a browser (or rtf/refman.rtf in Word) to navigate
@@ -81,135 +98,29 @@ then "Update Fields" (F9).
 
 ## Building SeaBreeze
 
-*If you did not receive the SeaBreeze source code, or already have a pre-compiled
-SetUp.msi installer, you may skip this section.*
-
-- [Windows](#build-windows)
-- [Linux](#build-linux)
-- [macOS](#build-macos)
-- [MinGW](#build-mingw)
-
-<a id="build-windows"></a>
-### Windows
-
-SeaBreeze is normally built under Windows using Visual Studio 2010, although
-we've provided working solution and project directories for 2005, 2010, 2012,
-and 2013 in the os-support/windows directory.
+*Prebuilt libraries for Windows (x64), Linux (amd64, arm64) and macOS (arm64) are
+attached to each [release](https://github.com/ovidiopr/SeaBreeze/releases); you only
+need this section to build from source.*
 
 Dependencies
-- Visual Studio
-- [Microsoft WinDDK](http://www.microsoft.com/en-us/download/details.aspx?id=11800) (7600.16385.1 recommended)
-- (Note that .NET is not required)
-- Visual Studio 2013 requires the [Installer Projects extension](https://visualstudiogallery.msdn.microsoft.com/9abe329c-9bba-44a1-be59-0fbf6151054d)
-
-#### Visual Studio
-
-- Open os-support\windows\VisualStudio2010\SeaBreeze.sln
-- Build (F7)
-
-#### Cygwin
-
-The following should work on most Cygwin environments, assuming Visual Studio is installed:
-```
-    $ cd seabreeze
-    $ export VISUALSTUDIO_PROJ=VisualStudio2010    (or 2005 or 2012)
-    $ make
-```
-
-Note that this is simply using the Cygwin bash shell and GNU toolchain (make) for automation;
-the actual compiler invoked is Visual Studio.  At this time, we have not found a way to support
-native Cygwin GCC or MinGW (submissions/solutions welcome!)
-
-#### Common Build or Runtime Errors
+- CMake 3.16 or newer
+- Windows: Visual Studio 2019 or newer (WinUSB comes with the Windows SDK)
+- Linux: gcc, g++ and libusb-0.1 (`sudo apt install libusb-dev` on Debian/Ubuntu)
+- macOS: the Xcode command line tools
 
 ```
-Error: NativeUSBWinUSB.c(26): fatal error C1083: Cannot open include file: 'Winusb.h'
-Fix:   add os-support\windows\WinDDK_Includes to your configuration's include path
-       (SeaBreeze->References->Configuration Properties->VC++ Directories->Include)
-
-Error: fatal error LNK1104: cannot open file 'winusb.lib'
-Fix:   Add C:\WinDDK\nnn\lib\$(OS)\$(ARCH) to your configuration's "Library Directories"
-       (same process as above).
-
-Error: fatal error C1083: Cannot open include file: 'api/SeaBreezeWrapper.h' (etc)
-Fix:   add seabreeze\include to your configuration's include path with
-       (Solution 'SeaBreeze' -> Project 'SeaBreeze' -> Properties -> Configuration
-        Properties -> C/C++ -> General -> "Additional Include Directories")
-
-Error: Cannot open .sln file
-Fix:   Our sources are normally built and tested using Microsoft Visual Studio
-       2010. If you require support for other compilers, please let us know and we
-       will endeavor to provide appropriate configuration files.
-       
-Error: LINK : fatal error LNK1123: failure during conversion to COFF: file invalid or corrupt
-Fix:   Uninstall .NET 4.5.1 and re-install .NET 4.0
-       (cf http://stackoverflow.com/questions/10888391, 6626397, etc)
-
-Error: Runtime: An unhandled exception of type 'System.BadImageFormatException' occured in CSharpDemo.exe
-Fix:   This nearly always means that SeaBreeze.dll was compiled in 32-bit mode and linked to 
-       a 64-bit CSharpDemo.exe, or vice-versa.  Please ensure that both the library and client 
-       application are compiled to the same target and try again.
+    $ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+    $ cmake --build build --config Release
+    $ cmake --install build --config Release --prefix <install dir>
 ```
 
-<a id="build-linux"></a>
-### Linux
+The result is SeaBreeze.dll (and SeaBreeze.lib) on Windows, libseabreeze.so on Linux
+and libseabreeze.dylib on macOS, together with the headers under include/seabreeze.
+The Windows DLL is linked with the static C/C++ runtime, so it needs no Visual C++
+redistributable.  Add `-DSEABREEZE_DEBUG=ON` to enable the internal logger.
 
-Dependencies
-- libusb-dev 0.1
-- gcc
-- g++
-
-To compile SeaBreeze, simply run 'make' on the command line of a POSIX
-system.  SeaBreeze is a C++ driver libary with a simplified C interface.  This
-will build with a combination of g++ and gcc.  At the moment, only Linux
-is fully supported, and requires at least a 2.4.20 kernel for USB support.
-
-Building SeaBreeze requires that libusb-0.1 is installed (with its shared libraries
-in /usr/lib and its header files in /usr/include (e.g. usb.h)).  It is also
-recommended that the target system have the Ocean Optics rules file for udev
-(10-oceanoptics.rules) so that ordinary users can access the devices.  This is
-likely the problem if root can connect to devices but nobody else can.
-
-It is necessary to put libseabreeze.so into your library path to run any
-programs against this driver.  It should suffice to do this within the
-SeaBreeze root directory (where this README.txt is) for testing:
-
-```
-    $ export LD_LIBRARY_PATH="$PWD/lib"
-```
-
-Alternately, libseabreeze.so could be installed into a system library directory
-like /usr/local/lib that ld.so knows about.
-
-Test programs in the 'test' directory should be built alongside SeaBreeze and
-can be used as starting points for new development.  As long as the
-LD_LIBRARY_PATH above is properly defined, these should work.  If they do not,
-then they may need to be updated to reflect the current state of the driver
-API.
-
-<a id="build-macos"></a>
-### MacOS
-
-Dependencies
-- MacOS 6.5 or higher (normally tested with 6.8)
-- gcc / g++ (comes with [XCode](https://developer.apple.com/xcode))
-
-Basically, you should be able to follow the [Linux Building](#linux) instructions (i.e. \c make).
-
-<a id="build-mingw"></a>
-### MinGW
-
-The following was tested with an msys environment using 64bit (mingw-w64) gcc (4.8.2).
-
-Dependencies
-- [libusb-win32 1.2.6](https://sourceforge.net/projects/libusb-win32/files/)
-
-With respect to the msys tree:
-1. copy libusb0.dll into /local/lib 
-2. copy libusb0_usb.h into /local/include 
-
-To use Ocean spectrometers via libusb on Windows, you can create libusb0-based 
-drivers using [Zadig](http://zadig.akeo.ie/).
+On Linux, libseabreeze.so must be in the library path of the programs that use it,
+for example next to them or in a directory known to ld.so such as /usr/local/lib.
 
 ## Installing SeaBreeze
 
@@ -220,15 +131,9 @@ drivers using [Zadig](http://zadig.akeo.ie/).
 <a id="install-windows"></a>
 ### Windows
 
-Simply double-click SeaBreeze-vX.Y-Setup32.msi (or *64.msi), which should
-install:
-
-```
-    SeaBreeze.dll  -> C:\Windows\System32
-    *.INF          -> C:\Program Files\Ocean Optics\SeaBreeze\Drivers
-    *.h            -> C:\Program Files\Ocean Optics\SeaBreeze\API
-    *.lib          -> C:\Program Files\Ocean Optics\SeaBreeze\Library
-```
+Copy SeaBreeze.dll next to the program that uses it.  The WinUSB drivers
+(*.inf and *.cat files) are in os-support\windows\FilesToInstall\windows-support;
+copy that folder somewhere permanent, called the drivers folder below.
 
 Note that the driver installation process won't be complete until you
 physically insert an Ocean Optics spectrometer into your computer's USB
@@ -245,7 +150,7 @@ process is:
 5.  Click "Search for the best driver in these locations."
 6.  Uncheck "Search removable media"
 7.  Click "Include this location in the search:"
-8.  Browse to "C:\Program Files\Ocean Optics\SeaBreeze\Drivers"
+8.  Browse to the drivers folder
 9.  Click Next
 10. Click Finish
 
@@ -258,7 +163,7 @@ following procedure instead:
 4. Right-click on the desired spectrometer and select "Update Driver" 
 5. Select "Browse my computer" (not "Search automatically")
 6. Ensure "include subfolders" is checked
-7. Browse to C:/Program Files/Ocean Optics/SeaBreeze/Drivers and click "Okay"
+7. Browse to the drivers folder and click "Okay"
 
 You will know that the drivers have been installed correctly if the Device
 Manager adds the string "(WinUSB)" at the end of the spectrometer name.
@@ -269,7 +174,7 @@ utility (included), where $ARCH is i386 or amd64 as
 appropriate (see 'dpinst /?' for other options):
 
 ```
-  C:> cd /Program Files/Ocean Optics/SeaBreeze/Drivers
+  C:> cd <drivers folder>
   C:> $ARCH/dpinst.exe /q /lm /c
 ```
 
@@ -298,8 +203,7 @@ through .msi installers.  However, the expectation remains that users would
 normally compile SeaBreeze locally.
 
 - [Testing on Windows](#test-windows)
-- [Testing on Linux](#test-linux)
-- [Testing on macOS](#test-macos)
+- [Testing on Linux and macOS](#test-linux)
 
 <a id="test-windows"></a>
 ### Windows
@@ -314,14 +218,8 @@ To ensure that the device driver has been installed correctly:
  4. Select the Details Tab, then select "Service" and confirm
     the value is "WinUSB"
 
-To test SeaBreeze from a command-line environment, try building and running
-the provided tests and sample_code files:
-
-```
-  $ cd test
-  $ make
-  $ ./seabreeze-util --help
-```
+The programs in test/ and sample-code/ are kept as examples of the API; the CMake
+build does not compile them.
 
 To test SeaBreeze from a Windows GUI, build and run the "CSharpDemo" provided
 in sample-code.
@@ -334,26 +232,12 @@ load your debug build of SeaBreeze.dll, then change the following line in
 
 To the path of your debug SeaBreeze.dll, i.e.:
 
-    const string DLL = @"C:\Code\seabreeze-code\trunk\SeaBreeze\os-support\windows\VisualStudio2013\x64\Debug\SeaBreeze.dll";
+    const string DLL = @"C:\Code\SeaBreeze\build\Debug\SeaBreeze.dll";
 
 <a id="test-linux"></a>
-### Linux
+### Linux and macOS
 
-```
-    $ make new
-    $ export LD_LIBRARY_PATH="$PWD/lib"
-    $ ./test/seabreeze_test_posix
-```
-
-<a id="test-macos"></a>
-### MacOS
-
-```
-    $ make new
-    $ export DYLD_FALLBACK_FRAMEWORK_PATH="$PWD/lib"
-    $ export DYLD_LIBRARY_PATH="$PWD/lib"
-    $ test/seabreeze_test_posix
-```
+See the note above: build the library with CMake and run your own program against it.
 
 ## Sample Programs
 
@@ -375,10 +259,6 @@ Project, use "Add Existing" to add API\SeaBreezeWrapper.cs to the project.
 See sample-code/CSharpDemo for a working example.
 
 ### Windows Notes
-
-Note the command-line tests are normally built from Cygwin (Windows), Ubuntu or
-CentOS (Linux), and MacOS 10.6+.  Future releases may change from Cygwin to
-MinGW for better 64-bit support.
 
 When developing a Visual C++ program that uses SeaBreeze, in the application
 Project, use "Add Existing" to add Library\SeaBreeze.lib to the Project
@@ -471,6 +351,12 @@ Toshiba-based spectrometers (the USB4000 and Flame-T).  This is being investigat
   SeaBreezeWrapper and SeaBreezeAPI.
 
 ## Appendix A: Version History
+
+### 2026-12 (version 3.1.0, fork)
+- builds as C++17 with current GCC, Clang and MSVC compilers
+- CMake build for Windows, Linux and macOS; removed the Visual Studio projects and Makefiles
+- added sbapi_eeprom_write_slot to the SeaBreezeAPI C interface
+- the Linux library now links libusb-0.1 itself
 
 ### 2016-04-05 (version 3.0.11)
 - fixed NIRQuest EEPROM slot count (was 18, now 20)
